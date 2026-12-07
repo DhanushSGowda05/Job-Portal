@@ -11,7 +11,6 @@ const ResumeAnalyser = () => {
     const [loading, setLoading] = useState(false)
     const [uploadedFile, setUploadedFile] = useState(null)
     const [analysisResult, setAnalysisResult] = useState(null)
-    const [resumeText, setResumeText] = useState("")
     const [presenceChecklist, setPresenceChecklist] = useState([])
 
     useEffect(() => {
@@ -79,7 +78,7 @@ const ResumeAnalyser = () => {
         let result
         try {
             result = JSON.parse(cleaned)
-        } catch (err) {
+        } catch {
             console.error("RAW AI CONTENT:", rawContent)
             throw new Error("AI returned invalid JSON")
         }
@@ -104,7 +103,6 @@ const ResumeAnalyser = () => {
         setUploadedFile(file)
         setLoading(true)
         setAnalysisResult(null)
-        setResumeText("")
         setPresenceChecklist([])
 
         try {
@@ -119,7 +117,6 @@ const ResumeAnalyser = () => {
                 return
             }
 
-            setResumeText(text)
             setPresenceChecklist(buildPresenceChecklist(text))
 
             const analysis = await analyzeResume(text)
@@ -137,7 +134,6 @@ const ResumeAnalyser = () => {
         setUploadedFile(null)
         setLoading(false)
         setAnalysisResult(null)
-        setResumeText("")
         setPresenceChecklist([])
     }
 

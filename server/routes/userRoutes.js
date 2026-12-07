@@ -1,8 +1,21 @@
 import express from 'express';
+import { getAuth } from '@clerk/express';
 import { applyForJob, getUserData, getUserJobApllications, updateUserResume } from '../controllers/userController.js';
 import upload from '../config/multer.js';
 
 const router = express.Router();
+
+const requireCandidateAuth = (req, res, next) => {
+    const { userId } = getAuth(req);
+
+    if (!userId) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+    }
+
+    return next();
+};
+
+router.use(requireCandidateAuth);
 
 //get user data
 router.get('/user', getUserData);

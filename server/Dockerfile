@@ -1,5 +1,5 @@
 # ---- Base image ----
-FROM node:20-alpine
+FROM node:22-alpine
 
 # Set working directory inside the container
 WORKDIR /app
@@ -8,7 +8,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install only production dependencies
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 # Copy the rest of the server source code
 COPY . .

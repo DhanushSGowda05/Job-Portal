@@ -4,7 +4,7 @@ import Quill from 'quill';
 import { JobCategories, JobLocations } from '../assets/assets';
 import axios from 'axios';
 import { useContext } from 'react';
-import { AppContext } from '../context/AppContext.jsx';
+import { AppContext } from '../context/AppContext.js';
 import { toast } from 'react-toastify';
 
 const AddJob = () => {

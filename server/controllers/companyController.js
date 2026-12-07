@@ -4,20 +4,21 @@ import { v2 as cloudinary } from 'cloudinary';
 import generateToken from "../utils/generateToken.js";
 import Job from "../models/Job.js";
 import JobApplication from "../models/jobApplication.js";
+import mongoose from "mongoose";
+import { unlink } from "node:fs/promises";
 
 // Register a new company
 
 export const registerCompany = async (req, res) => {
-
-    const { name, email, password } = req.body;
-
     const imageFile = req.file;
 
-    if (!name || !email || !password || !imageFile) {
-        return res.status(400).json({ success: false, message: "All fields are required" });
-    }
-
     try {
+        const { name, email, password } = req.body;
+
+        if (!name || !email || !password || !imageFile) {
+            return res.status(400).json({ success: false, message: "All fields are required" });
+        }
+
         const companyExists = await Company.findOne({ email: email });
 
         if (companyExists) {
@@ -51,6 +52,16 @@ export const registerCompany = async (req, res) => {
 
     } catch (error) {
         return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
+    } finally {
+        if (imageFile?.path) {
+            try {
+                await unlink(imageFile.path);
+            } catch (cleanupError) {
+                if (cleanupError.code !== 'ENOENT') {
+                    console.error('Failed to remove temporary company image file', cleanupError);
+                }
+            }
+        }
     }
 }
 
@@ -169,10 +180,26 @@ export const loginCompany = async (req, res) => {
     export const changeApplicationStatus = async (req, res) => {
         try {
             const {id,status}=req.body
-        //find job application by id and update status
-        await JobApplication.findOneAndUpdate({_id: id}, {status});
 
-        res.json({ success: true, message: "Application status updated successfully" });
+            if (!mongoose.Types.ObjectId.isValid(id)) {
+                return res.status(400).json({ success: false, message: "Invalid application ID" });
+            }
+
+            if (!["Pending", "Accepted", "Rejected"].includes(status)) {
+                return res.status(400).json({ success: false, message: "Invalid application status" });
+            }
+
+            const application = await JobApplication.findOneAndUpdate(
+                { _id: id, companyId: req.company._id },
+                { status },
+                { new: true }
+            );
+
+            if (!application) {
+                return res.status(404).json({ success: false, message: "Application not found" });
+            }
+
+            return res.json({ success: true, message: "Application status updated successfully" });
         } catch (error) {
             res.json({ success: false, message: "Internal server error", error: error.message });
         }
@@ -185,13 +212,19 @@ export const loginCompany = async (req, res) => {
 
             const companyId = req.company._id;
 
-            const job = await Job.findById(id);
-            if(companyId.toString()===job.companyId.toString()){
-                job.visible = !job.visible;
+            if (!mongoose.Types.ObjectId.isValid(id)) {
+                return res.status(400).json({ success: false, message: "Invalid job ID" });
             }
+
+            const job = await Job.findOne({ _id: id, companyId });
+            if (!job) {
+                return res.status(404).json({ success: false, message: "Job not found" });
+            }
+
+            job.visible = !job.visible;
             await job.save();
 
-            res.json({ success: true, message: "Job visibility changed successfully", job });
+            return res.json({ success: true, message: "Job visibility changed successfully", job });
         } catch (error) {
             res.json({ success: false, message: "Internal server error", error: error.message });
         }

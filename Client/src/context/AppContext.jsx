@@ -1,10 +1,8 @@
-import { createContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { useAuth, useUser } from "@clerk/clerk-react";
-
-
-export const AppContext = createContext();
+import { AppContext } from './AppContext.js';
 
 export const AppContextProvider = (props) => {
 

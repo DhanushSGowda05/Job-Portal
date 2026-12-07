@@ -2,6 +2,8 @@ import Job from '../models/Job.js';
 import JobApplication from '../models/jobApplication.js';
 import User from '../models/User.js'
 import {v2 as cloudinary} from 'cloudinary';
+import mongoose from 'mongoose';
+import { unlink } from 'node:fs/promises';
 
 //Get user data
 export const getUserData = async (req, res) => {
@@ -10,7 +12,7 @@ export const getUserData = async (req, res) => {
     try {
         
         const user = await User.findById(userId).select("-password");
-        if(!User){
+        if(!user){
             return res.status(404).json({ success: false, message: "User not found" });
         }
         res.json({ success: true, user });
@@ -27,14 +29,18 @@ export const applyForJob = async (req, res) => {
     const userId = req.auth.userId;
 
     try {
-        const isAlreadyApplied = await JobApplication.find({ jobId,userId });
-        if(isAlreadyApplied.length>0){
-            return res.status(400).json({ success: false, message: "User has already applied for this job" });
+        if (!mongoose.Types.ObjectId.isValid(jobId)) {
+            return res.status(400).json({ success: false, message: "Invalid job ID" });
         }
 
         const jobData=await Job.findById(jobId);
-        if(!jobData){
+        if(!jobData || !jobData.visible){
             return res.status(404).json({ success: false, message: "Job not found" });
+        }
+
+        const isAlreadyApplied = await JobApplication.find({ jobId, userId });
+        if(isAlreadyApplied.length>0){
+            return res.status(400).json({ success: false, message: "User has already applied for this job" });
         }
 
         await JobApplication.create({
@@ -44,9 +50,9 @@ export const applyForJob = async (req, res) => {
             date:Date.now()
         });
 
-        res.json({ success: true, message: "Job application submitted successfully" });
+        return res.json({ success: true, message: "Job application submitted successfully" });
     } catch (error) {
-        res.json({ success: false, message: "Internal server error", error: error.message });   
+        return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
     }
 }
 
@@ -72,12 +78,16 @@ export const getUserJobApllications = async (req, res) => {
 
 //update user profile
 export const updateUserResume = async (req, res) => {
+    const resumeFile = req.file;
+
     try {
         const userId = req.auth.userId;
 
-        const resumeFile= req.file;
-
         const userData= await User.findById(userId);
+
+        if (!userData) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
 
         if(resumeFile){
             const resumeUpload= await cloudinary.uploader.upload(resumeFile.path);
@@ -86,9 +96,19 @@ export const updateUserResume = async (req, res) => {
 
         await userData.save();
 
-        res.json({ success: true, message: "User resume updated successfully", resume:userData.resume });
+        return res.json({ success: true, message: "User resume updated successfully", resume:userData.resume });
 
     } catch (error) {
-        res.json({ success: false, message: "Internal server error", error: error.message });
+        return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
+    } finally {
+        if (resumeFile?.path) {
+            try {
+                await unlink(resumeFile.path);
+            } catch (cleanupError) {
+                if (cleanupError.code !== 'ENOENT') {
+                    console.error('Failed to remove temporary resume file', cleanupError);
+                }
+            }
+        }
     }
 }

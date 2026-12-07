@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { useContext, useState } from 'react'
-import { AppContext } from '../context/AppContext'
+import { AppContext } from '../context/AppContext.js'
 import { assets, JobCategories, JobLocations, } from '../assets/assets'
 import JobCard from './JobCard'
 
@@ -81,14 +81,14 @@ const JobListing = () => {
                                 {searchFilter.title && (
                                     <span className='inline-flex items-center gap-2.5 bg-blue-50 border border-blue-200 px-4 py-1.5 rounded'>
                                         {searchFilter.title}
-                                        <img onClick={e => setsearchFilter(prev => ({ ...prev, title: "" }))} className='cursor-pointer pt-1' src={assets.cross_icon} />
+                                        <img onClick={() => setsearchFilter(prev => ({ ...prev, title: "" }))} className='cursor-pointer pt-1' src={assets.cross_icon} />
                                     </span>
                                 )}
 
                                 {searchFilter.location && (
                                     <span className='ml-2 inline-flex items-center gap-2.5 bg-red-50 border border-red-200 px-4 py-1.5 rounded'>
                                         {searchFilter.location}
-                                        <img onClick={e => setsearchFilter(prev => ({ ...prev, location: "" }))} className='cursor-pointer pt-1' src={assets.cross_icon} />
+                                        <img onClick={() => setsearchFilter(prev => ({ ...prev, location: "" }))} className='cursor-pointer pt-1' src={assets.cross_icon} />
                                     </span>
                                 )}
                             </div>
@@ -96,7 +96,7 @@ const JobListing = () => {
                     )
 
                 }
-                <button onClick={e => setshowFilters(prev => !prev)} className='px-6 py-1.5 rounded border border-gray-400 lg-hidden'>
+                <button onClick={() => setshowFilters(prev => !prev)} className='px-6 py-1.5 rounded border border-gray-400 lg-hidden'>
                     {showFilters ? "Close" : "Filters"}
                 </button>
                 {/*search by catogories */}

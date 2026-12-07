@@ -1,9 +1,9 @@
-import React, { use, useEffect } from 'react'
+import React, { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { assets } from '../assets/assets'
 import { useNavigate } from 'react-router-dom'
 import { useContext } from 'react'
-import { AppContext } from '../context/AppContext.jsx'
+import { AppContext } from '../context/AppContext.js'
 
 const Dashboard = () => {
 
@@ -30,7 +30,7 @@ const Dashboard = () => {
             {/*navbar for recruiter*/}
             <div className='shadow py-4'>
                 <div className='px-5 flex justify-between items-center'>
-                    <img onClick={(e) => navigate('/')} className='max-sm:w-32 cursor-pointer' src={assets.logo} alt="" />
+                    <img onClick={() => navigate('/')} className='max-sm:w-32 cursor-pointer' src={assets.logo} alt="" />
                     {companyData && (
                         <div className='flex items-center gap-3'>
                         <p className='max-sm:hidden'>Welcome {companyData.name}</p>

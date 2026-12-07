@@ -5,14 +5,14 @@ import ApplyJob from './pages//ApplyJob.jsx'
 import Applications from './pages/Applications.jsx'
 import RecruiterLogin from './components/RecruiterLogin.jsx'
 import { useContext } from 'react'
-import { AppContext } from './context/AppContext.jsx'
+import { AppContext } from './context/AppContext.js'
 import Dashboard from './pages/Dashboard.jsx'
 import AddJob from './pages/AddJob.jsx'
 import ManageJobs from './pages/ManageJobs.jsx'
 import ViewApplications from './pages/ViewApplications.jsx'
 import 'quill/dist/quill.snow.css';
 
-import { ToastContainer, toast } from 'react-toastify';
+import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ResumeAnalyser from './pages/ResumeAnalyser.jsx'
 

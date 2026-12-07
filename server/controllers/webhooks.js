@@ -4,64 +4,78 @@ import User from "../models/User.js"
 // API controller to manage clerk user with database
 
 export const clerkWebHooks = async (req, res) => {
-    try {
-        //Create a svix instance with clerk webhooks secret
-        const whook = new Webhook(process.env.CLERK_WEBHOOK_SECRET)
-
-        //verifying header
-        await whook.verify(JSON.stringify(req.body), {
-            "svix-id": req.headers["svix-id"],
-            "svix-timestamp": req.headers["svix-timestamp"],
-            "svix-signature": req.headers["svix-signature"]
+    if (!Buffer.isBuffer(req.body)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Invalid webhook payload',
         })
+    }
 
-        //getting data from req body
+    const headers = {
+        'svix-id': req.headers['svix-id'],
+        'svix-timestamp': req.headers['svix-timestamp'],
+        'svix-signature': req.headers['svix-signature'],
+    }
 
-        const { data, type } = req.body
+    if (Object.values(headers).some((value) => typeof value !== 'string' || value.length === 0)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Missing webhook signature headers',
+        })
+    }
 
-        //switch case
+    const secret = process.env.CLERK_WEBHOOK_SECRET
+    if (!secret) {
+        return res.status(500).json({
+            success: false,
+            message: 'Webhook configuration error',
+        })
+    }
+
+    let event
+    try {
+        event = new Webhook(secret).verify(req.body.toString('utf8'), headers)
+    } catch {
+        return res.status(401).json({
+            success: false,
+            message: 'Invalid webhook signature',
+        })
+    }
+
+    try {
+        const { data, type } = event
 
         switch (type) {
-            case 'user.created': {
-
-                const userData = {
+            case 'user.created':
+                await User.create({
                     _id: data.id,
                     email: data.email_addresses[0].email_address,
-                    name: data.first_name + " " + data.last_name,
+                    name: data.first_name + ' ' + data.last_name,
                     image: data.image_url,
-                    resume: ""
+                    resume: '',
+                })
+                return res.status(200).json({})
 
-                }
-                await User.create(userData)
-                res.json({})
-                break;
-
-            }
-
-
-            case 'user.updated': {
-                const userData = {
+            case 'user.updated':
+                await User.findByIdAndUpdate(data.id, {
                     email: data.email_addresses[0].email_address,
-                    name: data.first_name + " " + data.last_name,
-                    image: data.image_url
+                    name: data.first_name + ' ' + data.last_name,
+                    image: data.image_url,
+                })
+                return res.status(200).json({})
 
-                }
-                await User.findByIdAndUpdate(data.id, userData)
-                res.json({})
-                break;
-            }
-            case 'user.deleated':
+            case 'user.deleted':
                 await User.findByIdAndDelete(data.id)
-                res.json({})
-                break;
+                return res.status(200).json({})
 
             default:
-                break;
+                return res.status(200).json({ received: true, ignored: true })
         }
-
-
     } catch (error) {
-            console.log(error.message)
-            res.json({success:false,message:'Webhooks error'})
+        console.error('Clerk webhook processing failed:', error)
+        return res.status(500).json({
+            success: false,
+            message: 'Webhook processing failed',
+        })
     }
 }

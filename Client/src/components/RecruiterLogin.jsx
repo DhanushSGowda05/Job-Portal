@@ -2,7 +2,7 @@
 import { useState,useEffect } from 'react'
 import { assets } from '../assets/assets';
 import { useContext } from 'react';
-import { AppContext } from '../context/AppContext.jsx';
+import { AppContext } from '../context/AppContext.js';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -129,7 +129,7 @@ const RecruiterLogin = () => {
                     <p className='mt-5 text-center'>Dont't have an account? <span className='text-blue-500 cursor-pointer' onClick={() => setState("Sign Up")}>Sign Up</span></p> :
                     <p className='mt-5 text-center'>Already have an account? <span className='text-blue-500 cursor-pointer' onClick={() => setState("Login")}>Login</span></p>}
 
-                <img onClick={e => setshowRecruiterLogin(false)} className='absolute top-5 right-5 cursor-pointer' src={assets.cross_icon} alt="" />
+                <img onClick={() => setshowRecruiterLogin(false)} className='absolute top-5 right-5 cursor-pointer' src={assets.cross_icon} alt="" />
             </form>
         </div>
     )

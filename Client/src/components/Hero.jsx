@@ -1,7 +1,7 @@
-import React, { use } from 'react'
+import React from 'react'
 import { assets } from '../assets/assets'
 import { useContext ,useRef} from 'react'
-import { AppContext } from '../context/AppContext'
+import { AppContext } from '../context/AppContext.js'
 const Hero = () => {
 
     const {setsearchFilter,setisSearched}=useContext(AppContext)
@@ -25,7 +25,7 @@ const Hero = () => {
         <div className='container 2xl:px-20 mx-auto my-10'>
             <div className='bg-gradient-to-r from-purple-700 to-purple-950 text-white py-16 text-center rounded-xl p-10   gap-6 max-sm:gap-4 max-sm:p-5'>
                 <h2 className='text-2xl md:text-3xl lg:text-4xl font-medium mb-4'> Over 10,000+ jobs to apply</h2>
-                <p className='mb-8 max-w-xl mx-auto text-sm font-light px-5'>Your next Big Career Move Starts Right Here- Explore more</p>
+                <p className='mb-8 max-w-xl mx-auto text-sm font-light px-5'>Your next Big Career Move Starts Right Here - Explore more</p>
                 <div className='flex items-center justify-between bg-white rounded text-gray-600 max-w-xl pl-4 mx-4 sm:mx-auto'>
                     <div className='flex items-center border border-gray-300 rounded m-1'>
                         <img className='h-4 sm:h-5 pl-2' src={assets.search_icon} alt="" />
