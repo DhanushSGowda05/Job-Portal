@@ -6,3 +6,6 @@ npm-debug.log
 .git
 .gitignore
 *.md
+test
+test-support
+**/*.test.js

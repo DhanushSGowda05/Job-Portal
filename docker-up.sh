@@ -1,28 +1,23 @@
 #!/bin/sh
-# Loads variables from Client/.env into the shell environment, then runs
-# docker-compose. This lets docker-compose.yml use ${VITE_BACKEND_URL} etc.
-# as build args without needing a separate root .env file.
+# Uses Client/.env for Docker Compose interpolation without sourcing it as
+# shell code. This supplies the public Vite build arguments.
 #
 # Usage:
-#   ./docker-up.sh            -> docker-compose up --build
-#   ./docker-up.sh down       -> docker-compose down
-#   ./docker-up.sh <anything> -> passed straight to docker-compose
+#   ./docker-up.sh            -> docker compose up --build
+#   ./docker-up.sh down       -> docker compose down
+#   ./docker-up.sh <args>     -> passed straight to docker compose
 
 set -e
 
 ENV_FILE="./Client/.env"
 
-if [ -f "$ENV_FILE" ]; then
-  # Export every KEY=VALUE line from Client/.env, ignoring comments/blank lines
-  set -a
-  . "$ENV_FILE"
-  set +a
-else
-  echo "Warning: $ENV_FILE not found. Client build args may be empty."
+if [ "$#" -eq 0 ]; then
+  set -- up --build
 fi
 
-if [ "$#" -eq 0 ]; then
-  docker-compose up --build
-else
-  docker-compose "$@"
+if [ -f "$ENV_FILE" ]; then
+  exec docker compose --env-file "$ENV_FILE" "$@"
 fi
+
+echo "Warning: $ENV_FILE not found. Client build args may be empty."
+exec docker compose "$@"

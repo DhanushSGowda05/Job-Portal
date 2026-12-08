@@ -35,6 +35,38 @@ describe('Express app factory', () => {
     assert.equal(response.text, 'api working')
   })
 
+  it('allows the configured frontend origin with credentials', async () => {
+    const previousOrigin = process.env.CLIENT_ORIGIN
+    const origin = 'https://jobs.example.com'
+    process.env.CLIENT_ORIGIN = origin
+
+    try {
+      const app = await createTestApp()
+      const response = await request(app)
+        .options('/api/jobs')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'GET')
+
+      assert.equal(response.status, 204)
+      assert.equal(response.headers['access-control-allow-origin'], origin)
+      assert.equal(response.headers['access-control-allow-credentials'], 'true')
+    } finally {
+      if (previousOrigin === undefined) {
+        delete process.env.CLIENT_ORIGIN
+      } else {
+        process.env.CLIENT_ORIGIN = previousOrigin
+      }
+    }
+  })
+
+  it('reports the app as unavailable when MongoDB is not connected', async () => {
+    const app = await createTestApp()
+    const response = await request(app).get('/health')
+
+    assert.equal(response.status, 503)
+    assert.deepEqual(response.body, { status: 'unavailable' })
+  })
+
   it('does not connect to MongoDB or initialize Cloudinary during construction', async (t) => {
     const connect = t.mock.method(mongoose, 'connect', () => {
       throw new Error('App construction must not connect to MongoDB')
