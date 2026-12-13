@@ -131,20 +131,27 @@ jobs:
           docker build
           --file Client/Dockerfile
           --tag job-portal-client:ci
-          --build-arg VITE_BACKEND_URL=http://127.0.0.1:5001
+          --build-arg VITE_BACKEND_URL=
           --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
           ./Client
 
   aws-oidc-test:
-    name: AWS OIDC Authentication Test
+    name: AWS OIDC Authentication and ECR Publishing
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: docker
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REGISTRY: 295356239502.dkr.ecr.ap-south-1.amazonaws.com
+      IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
     steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -153,3 +160,43 @@ jobs:
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
+
+      - name: Log in to Amazon ECR
+        run: |
+          set -euo pipefail
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+      - name: Build frontend and backend images
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]]; then
+            echo "::error::VITE_CLERK_PUBLISHABLE_KEY repository variable is required"
+            exit 1
+          fi
+
+          docker build \
+            --file server/Dockerfile \
+            --tag "$ECR_REGISTRY/job-portal-backend:$IMAGE_TAG" \
+            ./server
+
+          docker build \
+            --file Client/Dockerfile \
+            --tag "$ECR_REGISTRY/job-portal-frontend:$IMAGE_TAG" \
+            --build-arg VITE_BACKEND_URL= \
+            --build-arg "VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY" \
+            ./Client
+
+      - name: Push images to Amazon ECR
+        run: |
+          set -euo pipefail
+          docker push "$ECR_REGISTRY/job-portal-backend:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/job-portal-frontend:$IMAGE_TAG"
+          {
+            echo "### Published Docker images"
+            echo
+            echo "- \`$ECR_REGISTRY/job-portal-backend:$IMAGE_TAG\`"
+            echo "- \`$ECR_REGISTRY/job-portal-frontend:$IMAGE_TAG\`"
+          } >> "$GITHUB_STEP_SUMMARY"
