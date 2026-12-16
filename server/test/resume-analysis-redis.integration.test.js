@@ -42,11 +42,21 @@ const makeRedisApp = (redisClient) => createApp({
 })
 
 const getRedisClient = async () => {
-  const redisUrl = process.env.REDIS_TEST_URL || 'redis://127.0.0.1:6379'
+  const redisUrl =
+    process.env.REDIS_TEST_URL ||
+    process.env.REDIS_URL ||
+    'redis://127.0.0.1:6379'
   const client = createRedisClient({ redisUrl, lazyConnect: true })
-  await client.connect()
-  await client.ping()
-  return client
+  client.on('error', () => {})
+
+  try {
+    await client.connect()
+    await client.ping()
+    return client
+  } catch (error) {
+    client.disconnect()
+    throw error
+  }
 }
 
 describe('Resume analysis Redis integration', () => {
@@ -54,8 +64,14 @@ describe('Resume analysis Redis integration', () => {
     let redisClient
     try {
       redisClient = await getRedisClient()
-    } catch {
-      t.skip('Redis is unavailable')
+    } catch (error) {
+      const redisConfigured = Boolean(
+        process.env.REDIS_TEST_URL || process.env.REDIS_URL,
+      )
+      if (redisConfigured) {
+        throw error
+      }
+      t.skip('Redis is unavailable locally and no Redis test environment is configured')
       return
     }
 
