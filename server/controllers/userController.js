@@ -79,6 +79,8 @@ export const getUserJobApllications = async (req, res) => {
 //update user profile
 export const updateUserResume = async (req, res) => {
     const resumeFile = req.file;
+    let responseStatus = 200;
+    let responseBody;
 
     try {
         const userId = req.auth.userId;
@@ -86,20 +88,30 @@ export const updateUserResume = async (req, res) => {
         const userData= await User.findById(userId);
 
         if (!userData) {
-            return res.status(404).json({ success: false, message: "User not found" });
+            responseStatus = 404;
+            responseBody = { success: false, message: "User not found" };
+        } else {
+            if(resumeFile){
+                const resumeUpload= await cloudinary.uploader.upload(resumeFile.path);
+                userData.resume=resumeUpload.secure_url;
+            }
+
+            await userData.save();
+
+            responseBody = {
+                success: true,
+                message: "User resume updated successfully",
+                resume: userData.resume,
+            };
         }
-
-        if(resumeFile){
-            const resumeUpload= await cloudinary.uploader.upload(resumeFile.path);
-            userData.resume=resumeUpload.secure_url;
-        }
-
-        await userData.save();
-
-        return res.json({ success: true, message: "User resume updated successfully", resume:userData.resume });
 
     } catch (error) {
-        return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
+        responseStatus = 500;
+        responseBody = {
+            success: false,
+            message: "Internal server error",
+            error: error.message,
+        };
     } finally {
         if (resumeFile?.path) {
             try {
@@ -111,4 +123,6 @@ export const updateUserResume = async (req, res) => {
             }
         }
     }
+
+    return res.status(responseStatus).json(responseBody);
 }
