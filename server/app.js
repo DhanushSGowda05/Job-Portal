@@ -6,11 +6,14 @@ import { clerkMiddleware } from '@clerk/express'
 import { clerkWebHooks } from './controllers/webhooks.js'
 import companyRoutes from './routes/companyRoutes.js'
 import jobRoutes from './routes/jobRoutes.js'
-import userRoutes from './routes/userRoutes.js'
+import { createUserRoutes } from './routes/userRoutes.js'
 
 export const createApp = ({
   clerkAuthMiddleware = clerkMiddleware(),
   setupSentryErrorHandler = (app) => Sentry.setupExpressErrorHandler(app),
+  resumeAnalysisPdfExtractor,
+  resumeAnalysisGeminiAnalyzer,
+  resumeAnalysisChecklistBuilder,
 } = {}) => {
   const app = express()
   const clientOrigin = process.env.CLIENT_ORIGIN
@@ -52,7 +55,11 @@ export const createApp = ({
 
   app.use('/api/company', companyRoutes)
   app.use('/api/jobs', jobRoutes)
-  app.use('/api/users', userRoutes)
+  app.use('/api/users', createUserRoutes({
+    resumeAnalysisPdfExtractor,
+    resumeAnalysisGeminiAnalyzer,
+    resumeAnalysisChecklistBuilder,
+  }))
 
   setupSentryErrorHandler(app)
 
