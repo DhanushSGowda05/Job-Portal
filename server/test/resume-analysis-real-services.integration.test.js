@@ -6,6 +6,7 @@ import { createApp } from '../app.js'
 import { createSyntheticPdf } from '../test-support/syntheticPdf.js'
 import { extractResumePdf } from '../utils/resumePdfExtractionService.js'
 import { buildResumePresenceChecklist } from '../utils/resumePresenceChecklistService.js'
+import { FakeRedisClient } from './helpers/fakeRedisClient.js'
 
 const testUserHeader = 'x-test-clerk-user-id'
 const testUserId = 'clerk_test_resume_analyzer'
@@ -65,12 +66,14 @@ const createIntegrationApp = ({
   pdfExtractor = extractResumePdf,
   geminiAnalyzer = async () => validAnalysis,
   checklistBuilder = buildResumePresenceChecklist,
+  resumeAnalysisRedisClient = new FakeRedisClient(),
 } = {}) => createApp({
   clerkAuthMiddleware: testClerkMiddleware,
   setupSentryErrorHandler: () => {},
   resumeAnalysisPdfExtractor: pdfExtractor,
   resumeAnalysisGeminiAnalyzer: geminiAnalyzer,
   resumeAnalysisChecklistBuilder: checklistBuilder,
+  resumeAnalysisRedisClient,
 })
 
 const postResume = (app, buffer, { authenticated = true } = {}) => {

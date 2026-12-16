@@ -14,6 +14,7 @@ export const createApp = ({
   resumeAnalysisPdfExtractor,
   resumeAnalysisGeminiAnalyzer,
   resumeAnalysisChecklistBuilder,
+  resumeAnalysisRedisClient,
 } = {}) => {
   const app = express()
   const clientOrigin = process.env.CLIENT_ORIGIN
@@ -59,6 +60,7 @@ export const createApp = ({
     resumeAnalysisPdfExtractor,
     resumeAnalysisGeminiAnalyzer,
     resumeAnalysisChecklistBuilder,
+    resumeAnalysisRedisClient,
   }))
 
   setupSentryErrorHandler(app)

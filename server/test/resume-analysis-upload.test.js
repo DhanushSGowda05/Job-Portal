@@ -4,6 +4,8 @@ import express from 'express'
 import request from 'supertest'
 import {
   RESUME_ANALYSIS_MAX_FILE_BYTES,
+  RESUME_ANALYSIS_MAX_FIELDS,
+  RESUME_ANALYSIS_MAX_PARTS,
   resumeAnalysisUpload,
 } from '../config/resumeAnalysisUpload.js'
 
@@ -101,5 +103,44 @@ describe('Resume Analyser in-memory upload middleware', () => {
 
     assert.equal(expectedField.status, 200)
     assert.equal(expectedField.body.fieldName, 'resume')
+  })
+
+  it('configures the frontend multipart shape exactly', () => {
+    assert.equal(RESUME_ANALYSIS_MAX_FILE_BYTES, 10 * 1024 * 1024)
+    assert.equal(RESUME_ANALYSIS_MAX_FIELDS, 0)
+    assert.equal(RESUME_ANALYSIS_MAX_PARTS, 1)
+  })
+
+  it('rejects duplicate resume files', async () => {
+    const app = createUploadApp()
+    const requestBuilder = request(app)
+      .post('/upload')
+      .attach('resume', Buffer.from('%PDF-1.7\nfirst resume'), {
+        filename: 'first.pdf',
+        contentType: 'application/pdf',
+      })
+      .attach('resume', Buffer.from('%PDF-1.7\nsecond resume'), {
+        filename: 'second.pdf',
+        contentType: 'application/pdf',
+      })
+
+    const response = await requestBuilder
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.code, 'LIMIT_FILE_COUNT')
+  })
+
+  it('rejects any text field', async () => {
+    const app = createUploadApp()
+    const response = await request(app)
+      .post('/upload')
+      .attach('resume', Buffer.from('%PDF-1.7\nresume'), {
+        filename: 'resume.pdf',
+        contentType: 'application/pdf',
+      })
+      .field('unexpected', 'value')
+
+    assert.equal(response.status, 400)
+    assert.equal(response.body.code, 'LIMIT_FIELD_COUNT')
   })
 })

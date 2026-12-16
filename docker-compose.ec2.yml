@@ -1,0 +1,42 @@
+# Supply ECR_REGISTRY, BACKEND_IMAGE_TAG, and FRONTEND_IMAGE_TAG in the shell or Compose interpolation env file.
+services:
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    image: "${ECR_REGISTRY}/job-portal-backend:${BACKEND_IMAGE_TAG}"
+    env_file:
+      - /opt/job-portal/server/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    image: "${ECR_REGISTRY}/job-portal-frontend:${FRONTEND_IMAGE_TAG}"
+    group_add:
+      - "20000"
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - /opt/job-portal/certbot/www:/var/www/certbot:ro
+      - /opt/job-portal/certbot/conf:/etc/letsencrypt:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redis-data:
