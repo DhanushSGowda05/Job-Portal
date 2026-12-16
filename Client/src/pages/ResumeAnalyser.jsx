@@ -1,131 +1,160 @@
-import { useState, useEffect } from "react"
-import constants, { buildPresenceChecklist, METRIC_CONFIG } from "../context/constants.js"
-import * as pdfjsLib from "pdfjs-dist"
+import { useRef, useState, useContext } from "react"
+import { METRIC_CONFIG } from "../context/constants.js"
 import { toast } from "react-toastify"
+import { useAuth } from "@clerk/clerk-react"
+import axios from "axios"
+import { AppContext } from "../context/AppContext.js"
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs"
+const MAX_RESUME_FILE_BYTES = 10 * 1024 * 1024
+
+const PRESENCE_CHECKLIST_LABELS = [
+    "Standard Section Headings",
+    "Contact Information",
+    "Keywords & Skills",
+    "Quantified Achievements",
+    "Action Verbs",
+    "Professional Experience",
+    "Education Section",
+]
+
+const SAFE_ERROR_FALLBACKS = {
+    401: "Please sign in again to analyze your resume.",
+    413: "The uploaded PDF exceeds the 10 MB size limit.",
+    415: "The uploaded file must be a PDF.",
+    422: "The PDF could not be read as a resume. Please upload a readable resume PDF.",
+    500: "Resume analysis could not be completed. Please try again.",
+    503: "Resume analysis is temporarily unavailable. Please try again later.",
+    504: "Resume analysis timed out. Please try again.",
+}
+
+const isRecord = (value) => (
+    value !== null && typeof value === "object" && !Array.isArray(value)
+)
+
+const isStringArray = (value) => (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+)
+
+const isValidAnalysisData = (data) => (
+    isRecord(data)
+    && data.documentType === "resume"
+    && typeof data.overallScore === "string"
+    && isStringArray(data.strengths)
+    && isStringArray(data.improvements)
+    && isStringArray(data.keywords)
+    && typeof data.summary === "string"
+    && isRecord(data.performanceMetrics)
+    && METRIC_CONFIG.every(({ key }) => Number.isFinite(data.performanceMetrics[key]))
+    && isStringArray(data.actionItems)
+    && isStringArray(data.proTips)
+    && Array.isArray(data.presenceChecklist)
+    && data.presenceChecklist.length === PRESENCE_CHECKLIST_LABELS.length
+    && data.presenceChecklist.every((item, index) => (
+        isRecord(item)
+        && Object.keys(item).length === 2
+        && item.label === PRESENCE_CHECKLIST_LABELS[index]
+        && typeof item.present === "boolean"
+    ))
+)
 
 const ResumeAnalyser = () => {
 
-    const [aiReady, setAiReady] = useState(false)
+    const { isLoaded, isSignedIn, getToken } = useAuth()
+    const { backendUrl } = useContext(AppContext)
     const [loading, setLoading] = useState(false)
     const [uploadedFile, setUploadedFile] = useState(null)
     const [analysisResult, setAnalysisResult] = useState(null)
     const [presenceChecklist, setPresenceChecklist] = useState([])
-
-    useEffect(() => {
-        const interval = setInterval(() => {
-            if (window.puter?.ai?.chat) {
-                setAiReady(true)
-                clearInterval(interval)
-            }
-        }, 300)
-
-        return () => clearInterval(interval)
-    }, [])
-
-    // ✅ FIXED: Proper PDF text extraction
-    const extractTextFromPDF = async (file) => {
-        const arrayBuffer = await file.arrayBuffer()
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
-
-        let fullText = ""
-
-        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-            const page = await pdf.getPage(pageNum)
-            const content = await page.getTextContent()
-
-            const pageText = content.items
-                .map(item => item.str)
-                .join(" ")
-
-            fullText += pageText + "\n"
-        }
-
-        console.log("===== EXTRACTED RESUME TEXT =====")
-        console.log(fullText)
-        console.log("TEXT LENGTH:", fullText.length)
-
-        return fullText.trim()
-    }
-
-    // ✅ AI analysis
-    const analyzeResume = async (text) => {
-        const prompt = constants.ANALYZE_RESUME_PROMPT.replace(
-            "{{DOCUMENT_TEXT}}",
-            text
-        )
-
-        const response = await window.puter.ai.chat(
-            [
-                { role: "system", content: "you are an expert resume reviewer" },
-                { role: "user", content: prompt }
-            ],
-            { model: "gpt-4o" }
-        )
-
-        const rawContent =
-            typeof response === "string"
-                ? response
-                : response?.message?.content || ""
-
-        // ✅ REMOVE ```json ``` WRAPPERS
-        const cleaned = rawContent
-            .replace(/```json/g, "")
-            .replace(/```/g, "")
-            .trim()
-
-        let result
-        try {
-            result = JSON.parse(cleaned)
-        } catch {
-            console.error("RAW AI CONTENT:", rawContent)
-            throw new Error("AI returned invalid JSON")
-        }
-
-        if (result.error) {
-            throw new Error(result.error)
-        }
-
-        return result
-    }
-
+    const requestInProgress = useRef(false)
 
     const handleFileUpload = async (event) => {
-        const file = event.target.files[0]
+        if (loading || requestInProgress.current || !isLoaded) {
+            return
+        }
 
-        // ✅ FIXED: Correct PDF MIME type
+        if (!isSignedIn) {
+            toast.error("Please sign in to analyze your resume.")
+            return
+        }
+
+        if (typeof getToken !== "function") {
+            toast.error("Authentication is not ready. Please try again.")
+            return
+        }
+
+        const file = event.target.files?.[0]
+
         if (!file || file.type !== "application/pdf") {
             toast.error("Please upload a valid PDF file.")
             return
         }
 
+        if (file.size === 0) {
+            toast.error("The selected PDF is empty. Please choose a non-empty file.")
+            return
+        }
+
+        if (file.size > MAX_RESUME_FILE_BYTES) {
+            toast.error("The uploaded PDF must be 10 MB or smaller.")
+            return
+        }
+
+        requestInProgress.current = true
         setUploadedFile(file)
         setLoading(true)
         setAnalysisResult(null)
         setPresenceChecklist([])
 
         try {
-            const text = await extractTextFromPDF(file)
+            const formData = new FormData()
+            formData.append("resume", file)
 
-            // ✅ Guard: unreadable resume
-            if (!text || text.length < 300) {
-                toast.warning(
-                    "Resume text could not be read properly. Please upload a text-based resume."
+            const token = await getToken()
+            if (!token) {
+                toast.error("Please sign in again to analyze your resume.")
+                reset()
+                return
+            }
+
+            const response = await axios.post(
+                `${backendUrl}/api/users/analyze-resume`,
+                formData,
+                { headers: { Authorization: `Bearer ${token}` } },
+            )
+            const responseData = response?.data
+
+            if (responseData?.success !== true) {
+                const message = responseData?.message
+                toast.error(
+                    typeof message === "string" && message.trim()
+                        ? message
+                        : "Resume analysis could not be completed. Please try again.",
                 )
                 reset()
                 return
             }
 
-            setPresenceChecklist(buildPresenceChecklist(text))
+            if (!isValidAnalysisData(responseData.data)) {
+                toast.error("Resume analysis returned an invalid response. Please try again.")
+                reset()
+                return
+            }
 
-            const analysis = await analyzeResume(text)
-            setAnalysisResult(analysis)
+            setAnalysisResult(responseData.data)
+            setPresenceChecklist(responseData.data.presenceChecklist)
 
         } catch (error) {
-            toast.error(error.message || "An error occurred during resume analysis.")
+            const responseMessage = error?.response?.data?.message
+            const safeFallback = SAFE_ERROR_FALLBACKS[error?.response?.status]
+                || "An error occurred during resume analysis. Please try again."
+            toast.error(
+                typeof responseMessage === "string" && responseMessage.trim()
+                    ? responseMessage
+                    : safeFallback,
+            )
             reset()
         } finally {
+            requestInProgress.current = false
             setLoading(false)
         }
     }
@@ -148,6 +177,13 @@ const ResumeAnalyser = () => {
                     <p className="text-slate-300 text-sm sm:text-base">
                         Upload your pdf resume to get instant AI feedback
                     </p>
+                    <p className="text-slate-400 text-sm mt-2" role="status">
+                        {!isLoaded
+                            ? "Checking your sign-in status..."
+                            : isSignedIn
+                                ? "You are signed in and ready to analyze your resume."
+                                : "You are signed out. Sign in to use authenticated resume analysis."}
+                    </p>
                 </div>
 
                 {!uploadedFile && (
@@ -165,14 +201,14 @@ const ResumeAnalyser = () => {
                                 type="file"
                                 accept="application/pdf"
                                 onChange={handleFileUpload}
-                                disabled={!aiReady || loading}
-                                className="hidden"
+                                disabled={!isLoaded || loading}
+                                className="sr-only peer"
                                 id="file-upload"
                             />
 
                             <label
                                 htmlFor="file-upload"
-                                className={`inline-block btn-primary ${!aiReady ? "opacity-50 cursor-not-allowed" : ""}`}
+                                className={`inline-block btn-primary ${!isLoaded || loading ? "opacity-50 cursor-not-allowed" : "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cyan-300"}`}
                             >
                                 Choose PDF File
                             </label>
@@ -181,7 +217,11 @@ const ResumeAnalyser = () => {
                 )}
 
                 {loading && (
-                    <div className="p-6 sm:p-8 max-w-md mx-auto">
+                    <div
+                        role="status"
+                        aria-live="polite"
+                        className="p-6 sm:p-8 max-w-md mx-auto"
+                    >
                         <div className="text-center">
                             <div className="loading-spinner"></div>
                             <h3 className="text-lg sm:text-xl text-slate-200 mb-2">

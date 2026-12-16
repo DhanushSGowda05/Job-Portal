@@ -10,7 +10,7 @@ COPY . .
 
 # These are build-time args because Vite bakes env vars into the
 # bundle at build time, not at container runtime.
-ARG VITE_BACKEND_URL
+ARG VITE_BACKEND_URL=
 ARG VITE_CLERK_PUBLISHABLE_KEY
 ENV VITE_BACKEND_URL=$VITE_BACKEND_URL
 ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY

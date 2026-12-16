@@ -6,7 +6,7 @@ import { AppContext } from './AppContext.js';
 
 export const AppContextProvider = (props) => {
 
-    const backendUrl = import.meta.env.VITE_BACKEND_URL;
+    const backendUrl = import.meta.env.VITE_BACKEND_URL ?? "";
     const {user} = useUser();
     const {getToken}= useAuth();
 
