@@ -1,25 +1,24 @@
 services:
-  server:
+  backend:
     build:
       context: ./server
       dockerfile: Dockerfile
     container_name: job-portal-server
-    ports:
-      - "5001:5000"
     env_file:
       - ./server/.env
     restart: unless-stopped
 
-  client:
+  frontend:
     build:
       context: ./Client
       dockerfile: Dockerfile
       args:
-        VITE_BACKEND_URL: ${VITE_BACKEND_URL}
+        VITE_BACKEND_URL: ""
         VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY}
     container_name: job-portal-client
     ports:
       - "5173:8080"
     depends_on:
-      - server
+      backend:
+        condition: service_healthy
     restart: unless-stopped
